@@ -51,13 +51,14 @@ func (c *Client) GetProfilePictureInfo(ctx context.Context, jid types.JID, _ *wh
 	result, err := c.run(ctx, &routerpb.Command{Kind: &routerpb.Command_GetAvatar{
 		GetAvatar: &routerpb.GetAvatar{Chat: chatOf(jid)},
 	}})
-	if errors.Is(err, whatsmeow.ErrServerReturnedError) {
-		return nil, errors.Join(whatsmeow.ErrProfilePictureNotSet, err)
-	}
 	if err != nil {
 		return nil, err
 	}
-	return &types.ProfilePictureInfo{URL: result.GetGetAvatar().GetUrl()}, nil
+	picture := result.GetGetAvatar().GetUrl()
+	if picture == "" {
+		return nil, whatsmeow.ErrProfilePictureNotSet
+	}
+	return &types.ProfilePictureInfo{URL: picture}, nil
 }
 
 func (c *Client) Identity(ctx context.Context) (jid, lid types.JID, err error) {

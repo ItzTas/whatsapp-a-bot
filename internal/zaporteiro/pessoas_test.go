@@ -41,20 +41,17 @@ func TestTheStatusOfEachPersonIsRead(t *testing.T) {
 
 func TestAProfilePicture(t *testing.T) {
 	router, client := newRouter(t)
-	router.answers["get_avatar"] = &routerpb.CommandResult{Outcome: &routerpb.CommandResult_GetAvatar{GetAvatar: &routerpb.GetAvatar_Result{Url: "https://foto.invalid/a.jpg"}}}
-	picture, err := client.GetProfilePictureInfo(t.Context(), alicePhone, nil)
-	if err != nil || picture.URL != "https://foto.invalid/a.jpg" {
-		t.Errorf("foto = %+v, %v", picture, err)
+	for url, wanted := range map[string]error{"https://foto.invalid/a.jpg": nil, "": whatsmeow.ErrProfilePictureNotSet} {
+		router.answers["get_avatar"] = &routerpb.CommandResult{Outcome: &routerpb.CommandResult_GetAvatar{GetAvatar: &routerpb.GetAvatar_Result{Url: url}}}
+		picture, err := client.GetProfilePictureInfo(t.Context(), alicePhone, nil)
+		if !errors.Is(err, wanted) || (err == nil && picture.URL != url) {
+			t.Errorf("foto em %q = %+v, %v", url, picture, err)
+		}
 	}
 
-	for code, notSet := range map[routerpb.CommandErrorCode]bool{
-		routerpb.CommandErrorCode_COMMAND_ERROR_CODE_PROVIDER_REFUSED: true,
-		routerpb.CommandErrorCode_COMMAND_ERROR_CODE_PROVIDER_ERROR:   false,
-	} {
-		router.refusal, router.status = &routerpb.CommandError{Code: code, Message: "o motivo"}, http.StatusBadGateway
-		if _, err := client.GetProfilePictureInfo(t.Context(), alicePhone, nil); err == nil || errors.Is(err, whatsmeow.ErrProfilePictureNotSet) != notSet {
-			t.Errorf("%s deu %v", code, err)
-		}
+	router.refusal, router.status = &routerpb.CommandError{Code: routerpb.CommandErrorCode_COMMAND_ERROR_CODE_PROVIDER_REFUSED, Message: "o motivo"}, http.StatusBadGateway
+	if _, err := client.GetProfilePictureInfo(t.Context(), alicePhone, nil); !errors.Is(err, whatsmeow.ErrServerReturnedError) || errors.Is(err, whatsmeow.ErrProfilePictureNotSet) {
+		t.Errorf("a recusa do gateway deu %v", err)
 	}
 }
 
