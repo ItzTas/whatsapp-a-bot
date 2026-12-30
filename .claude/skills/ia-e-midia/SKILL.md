@@ -48,8 +48,9 @@ Camadas da IA, ferramentas dela e os comandos de mídia.
   (`internal/core/utilidades.go`): limita a 2
   jobs simultâneos, aplica timeout, roda com `nice` e reage com ⏳/✅/❌ na mensagem. O
   `!baixar` usa o `b.WithUntimedMediaJob`, que é igual mas sem timeout, e baixa sem limite de
-  duração nem de itens; só o tamanho fica no teto do WhatsApp (`whatsappMaxMB`). O download
-  automático do `baixarlinks` continua com os limites leves do `mediaLimits`.
+  duração nem de itens; só o tamanho fica no teto da conexão (`b.Client.MaxSendMB()`: 1900 MB na
+  direta, 45 MB pelo zaporteiro). O download automático do `baixarlinks` continua com os limites
+  leves do `mediaLimits`, que também não passam do teto da conexão.
 - GIFs (`internal/core/assets/<nome>/*.mp4`) e figurinhas (`internal/core/figurinhas/`) são
   embutidos no binário.
 - O `!buscar` (`buscar.go`) lê as páginas de busca do Buscapé e da KaBuM (JSON do

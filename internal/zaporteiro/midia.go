@@ -4,20 +4,31 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
 
 	"github.com/ItzTas/zaporteiro/sdk-go/routerpb"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
-
-	"github.com/ItzTas/personal-projects/whatsapp-a-bot/internal/core"
 )
 
-var errMediaGone = errors.New("a mídia preparada pra envio não tá mais na memória")
+const (
+	maxSendMB    = 45
+	maxSendBytes = maxSendMB << 20
+)
+
+var (
+	errMediaGone   = errors.New("a mídia preparada pra envio não tá mais na memória")
+	errMediaTooBig = fmt.Errorf("a mídia passa de %d MB", maxSendMB)
+)
+
+func (*Client) MaxSendMB() int64 {
+	return maxSendMB
+}
 
 func (c *Client) Upload(_ context.Context, plaintext []byte, _ whatsmeow.MediaType) (whatsmeow.UploadResponse, error) {
-	if len(plaintext) > core.SendMaxBytes {
-		return whatsmeow.UploadResponse{}, core.ErrMediaTooBig
+	if len(plaintext) > maxSendBytes {
+		return whatsmeow.UploadResponse{}, errMediaTooBig
 	}
 	reference := rand.Text()
 	c.uploads.add(reference, plaintext)
@@ -25,7 +36,7 @@ func (c *Client) Upload(_ context.Context, plaintext []byte, _ whatsmeow.MediaTy
 }
 
 func (c *Client) UploadReader(ctx context.Context, plaintext io.Reader, _ io.ReadWriteSeeker, kind whatsmeow.MediaType) (whatsmeow.UploadResponse, error) {
-	data, err := io.ReadAll(io.LimitReader(plaintext, core.SendMaxBytes+1))
+	data, err := io.ReadAll(io.LimitReader(plaintext, maxSendBytes+1))
 	if err != nil {
 		return whatsmeow.UploadResponse{}, err
 	}

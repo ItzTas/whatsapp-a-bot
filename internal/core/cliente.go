@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"time"
 
@@ -13,15 +12,7 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 )
 
-const (
-	SendMaxMB    = 45
-	SendMaxBytes = SendMaxMB << 20
-)
-
-var (
-	ErrNotGranted  = errors.New("essa conversa não tá liberada pro bot no zaporteiro")
-	ErrMediaTooBig = fmt.Errorf("a mídia passa de %d MB", SendMaxMB)
-)
+var ErrNotGranted = errors.New("essa conversa não tá liberada pro bot no zaporteiro")
 
 type Network interface {
 	SendMessage(ctx context.Context, to types.JID, message *waE2E.Message, extra ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error)
@@ -35,6 +26,7 @@ type Network interface {
 	UploadReader(ctx context.Context, plaintext io.Reader, tempFile io.ReadWriteSeeker, appInfo whatsmeow.MediaType) (whatsmeow.UploadResponse, error)
 	Download(ctx context.Context, msg whatsmeow.DownloadableMessage) ([]byte, error)
 	DecryptPollVote(ctx context.Context, vote *events.Message) (*waE2E.PollVoteMessage, error)
+	MaxSendMB() int64
 	OpenPrivate(ctx context.Context, session string, group types.JID, people []types.JID, length time.Duration) error
 	ClosePrivate(ctx context.Context, session string) error
 	WaitForConnection(timeout time.Duration) bool
@@ -96,4 +88,8 @@ func (c *Client) WaitForConnection(timeout time.Duration) bool {
 
 func (c *Client) IsLoggedIn() bool {
 	return c.Network.IsLoggedIn()
+}
+
+func (c *Client) MaxSendMB() int64 {
+	return c.Network.MaxSendMB()
 }

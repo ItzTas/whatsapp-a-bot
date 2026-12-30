@@ -34,7 +34,6 @@ const (
 	browserUserAgent = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
 
 	inlineVideoMaxBytes = 64 << 20
-	whatsappMaxMB       = 1900
 )
 
 var (
@@ -42,8 +41,7 @@ var (
 	errNoMedia       = errors.New("nenhuma mídia encontrada no link")
 	errMediaTooLarge = fmt.Errorf("mídia passa de %d MB", mediaMaxMB)
 
-	mediaLimits             = downloadLimits{maxMB: mediaMaxMB, maxDuration: mediaMaxDuration, maxItems: mediaMaxItems}
-	requestedDownloadLimits = downloadLimits{maxMB: whatsappMaxMB}
+	mediaLimits = downloadLimits{maxMB: mediaMaxMB, maxDuration: mediaMaxDuration, maxItems: mediaMaxItems}
 )
 
 type downloadLimits struct {
@@ -81,14 +79,15 @@ func (b *bot) baixar(ctx context.Context, evt *events.Message) error {
 	if link == "" {
 		return b.baixarFigurinha(ctx, evt, sticker)
 	}
+	limits := downloadLimits{maxMB: b.Client.MaxSendMB()}
 	err := b.WithUntimedMediaJob(ctx, evt, func(ctx context.Context) error {
-		return b.downloadAndSend(ctx, evt, link, requestedDownloadLimits)
+		return b.downloadAndSend(ctx, evt, link, limits)
 	})
 	if err == nil {
 		return nil
 	}
 	b.Client.Log.Warnf("baixar %s: %v", link, err)
-	return b.SendText(ctx, chat, fmt.Sprintf("Não consegui baixar esse link 😕 Talvez o post seja privado, o site não funcione com o bot ou o arquivo passe de %d MB, que é o máximo que o WhatsApp aceita", requestedDownloadLimits.maxMB))
+	return b.SendText(ctx, chat, fmt.Sprintf("Não consegui baixar esse link 😕 Talvez o post seja privado, o site não funcione com o bot ou o arquivo passe de %d MB, que é o máximo que eu consigo mandar", limits.maxMB))
 }
 
 func findLinks(text string) []string {
@@ -175,7 +174,9 @@ func (b *bot) answerLinks(ctx context.Context, evt *events.Message) error {
 	if err != nil || !on {
 		return err
 	}
-	return b.WithMediaJob(ctx, evt, func(ctx context.Context) error { return b.downloadAndSend(ctx, evt, links[i], mediaLimits) })
+	limits := mediaLimits
+	limits.maxMB = min(limits.maxMB, b.Client.MaxSendMB())
+	return b.WithMediaJob(ctx, evt, func(ctx context.Context) error { return b.downloadAndSend(ctx, evt, links[i], limits) })
 }
 
 func autoDownloadable(link string) bool {

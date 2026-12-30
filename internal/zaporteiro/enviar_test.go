@@ -271,8 +271,8 @@ func TestTheSameBytesCanBeSentTwiceAtOnce(t *testing.T) {
 
 func TestWhatCannotBeSentNeverReachesTheRouter(t *testing.T) {
 	router, client := newRouter(t)
-	tooBig := io.LimitReader(zeros{}, core.SendMaxBytes+1)
-	if _, err := client.UploadReader(t.Context(), tooBig, nil, whatsmeow.MediaDocument); !errors.Is(err, core.ErrMediaTooBig) {
+	tooBig := io.LimitReader(zeros{}, maxSendBytes+1)
+	if _, err := client.UploadReader(t.Context(), tooBig, nil, whatsmeow.MediaDocument); !errors.Is(err, errMediaTooBig) {
 		t.Errorf("mídia grande demais deu %v", err)
 	}
 	for name, c := range map[string]struct {

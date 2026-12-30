@@ -118,8 +118,14 @@ func run(ctx context.Context) (err error) {
 	return context.Cause(sessionCtx)
 }
 
+const directMaxSendMB = 1900
+
 type ownConnection struct {
 	*whatsmeow.Client
+}
+
+func (ownConnection) MaxSendMB() int64 {
+	return directMaxSendMB
 }
 
 func (ownConnection) OpenPrivate(context.Context, string, types.JID, []types.JID, time.Duration) error {

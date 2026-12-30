@@ -166,6 +166,10 @@ func (n *fakeNetwork) DecryptPollVote(_ context.Context, vote *events.Message) (
 	return &opened, err
 }
 
+func (n *fakeNetwork) MaxSendMB() int64 {
+	return 45
+}
+
 func (n *fakeNetwork) WaitForConnection(time.Duration) bool {
 	return true
 }
