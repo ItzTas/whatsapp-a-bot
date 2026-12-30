@@ -8,11 +8,13 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/joho/godotenv"
 	"github.com/mdp/qrterminal/v3"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/store/sqlstore"
+	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
 
@@ -84,7 +86,7 @@ func run(ctx context.Context) (err error) {
 	defer endSession(nil)
 
 	client := whatsmeow.NewClient(device, waLog.Stdout("Client", "INFO", true))
-	b, err := assemble(ctx, client, gifs, messages, assistant)
+	b, err := assemble(ctx, client, ownConnection{client}, gifs, messages, assistant)
 	if err != nil {
 		return err
 	}
@@ -116,8 +118,20 @@ func run(ctx context.Context) (err error) {
 	return context.Cause(sessionCtx)
 }
 
-func assemble(ctx context.Context, client *whatsmeow.Client, gifs map[string][]core.GIF, messages *core.MessageStore, assistant *llm.Assistant) (*core.Bot, error) {
-	b := core.New(client, gifs, messages, assistant)
+type ownConnection struct {
+	*whatsmeow.Client
+}
+
+func (ownConnection) OpenPrivate(context.Context, string, types.JID, []types.JID, time.Duration) error {
+	return nil
+}
+
+func (ownConnection) ClosePrivate(context.Context, string) error {
+	return nil
+}
+
+func assemble(ctx context.Context, client *whatsmeow.Client, network core.Network, gifs map[string][]core.GIF, messages *core.MessageStore, assistant *llm.Assistant) (*core.Bot, error) {
+	b := core.New(client, network, gifs, messages, assistant)
 	econ, err := economy.New(ctx, b)
 	if err != nil {
 		return nil, err

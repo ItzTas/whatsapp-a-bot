@@ -35,6 +35,8 @@ type Network interface {
 	UploadReader(ctx context.Context, plaintext io.Reader, tempFile io.ReadWriteSeeker, appInfo whatsmeow.MediaType) (whatsmeow.UploadResponse, error)
 	Download(ctx context.Context, msg whatsmeow.DownloadableMessage) ([]byte, error)
 	DecryptPollVote(ctx context.Context, vote *events.Message) (*waE2E.PollVoteMessage, error)
+	OpenPrivate(ctx context.Context, session string, group types.JID, people []types.JID, length time.Duration) error
+	ClosePrivate(ctx context.Context, session string) error
 	WaitForConnection(timeout time.Duration) bool
 	IsLoggedIn() bool
 }

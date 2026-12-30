@@ -116,7 +116,13 @@ uma goroutine em `Bot.HandleMessage` (`internal/core/bot.go`), que segue esta or
    mensagem tratada pelo jogo. Mensagem
    com `!` só vai pro pedido se ele ficou com aquele comando
    (`b.AwaitPrivate(ids, answer, "matar")`); senão segue o caminho normal. As outras mensagens
-   privadas continuam passando pelo filtro.
+   privadas continuam passando pelo filtro. O dono da conta do bot responde na conversa dele com
+   ele mesmo.
+   Jogo que fala no privado chama o `b.OpenPrivate` antes da primeira mensagem (o texto que voltar é
+   o motivo de não ter aberto, pra mandar no grupo e cancelar) e o `b.ClosePrivate` quando a partida
+   acaba, nunca quando o bot só desliga: a sessão continua aberta no reinício. O `ClosePrivate`
+   espera as respostas do privado que ainda tão saindo, então não chame ele com o mutex da partida
+   preso.
 2. `allowed` aplica blacklist/whitelist de grupos e pessoas. **O modo padrão é `whitelist`**
    (`filterDefault`), então numa instalação nova o bot ignora tudo até o dono liberar.
 3. A mensagem é gravada na tabela `mensagens` (é dela que saem ranking, medidores, IA, etc.). Depois

@@ -401,6 +401,16 @@ func (g *cityGame) inboxOf(seat int) []types.JID {
 	return g.players[seat].ids
 }
 
+func (g *cityGame) inboxes() [][]types.JID {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	inboxes := make([][]types.JID, len(g.players))
+	for seat, p := range g.players {
+		inboxes[seat] = p.ids
+	}
+	return inboxes
+}
+
 func (g *cityGame) commandOf(seat int) string {
 	g.mu.Lock()
 	defer g.mu.Unlock()

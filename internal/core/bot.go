@@ -18,6 +18,7 @@ type Bot struct {
 	Client         *Client
 	GIFs           map[string][]GIF
 	privatePrompts sync.Map
+	answering      sync.RWMutex
 	named          sync.Map
 	panics         sync.Map
 	Messages       *MessageStore
@@ -183,9 +184,9 @@ func (b *Bot) SendPoll(ctx context.Context, chat types.JID, question string, opt
 	return err
 }
 
-func New(client *whatsmeow.Client, gifs map[string][]GIF, messages *MessageStore, assistant *llm.Assistant) *Bot {
+func New(client *whatsmeow.Client, network Network, gifs map[string][]GIF, messages *MessageStore, assistant *llm.Assistant) *Bot {
 	b := &Bot{
-		Client:        &Client{Client: client, Network: client},
+		Client:        &Client{Client: client, Network: network},
 		GIFs:          gifs,
 		Messages:      messages,
 		Nicknames:     &labelStore{db: messages.DB, table: "apelidos", column: "apelido"},

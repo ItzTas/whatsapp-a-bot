@@ -109,6 +109,7 @@ func (b *bot) releaseCity(ctx context.Context, game *cityGame) {
 	b.syncCity(ctx, game)
 	if game.over() {
 		b.games.CompareAndDelete(game.chat.String(), game)
+		b.ClosePrivate(ctx, cityKind, game.chat.String())
 	}
 }
 
@@ -121,6 +122,14 @@ func (b *bot) closeCityLobby(ctx context.Context, game *cityGame) bool {
 		return false
 	}
 	b.syncCity(ctx, game)
+	problem := b.OpenPrivate(ctx, cityKind, game.chat.String(), game.chat, game.inboxes(), 0)
+	if ctx.Err() != nil {
+		return false
+	}
+	if problem != "" {
+		b.finishCity(ctx, game, problem, nil)
+		return false
+	}
 	label := b.PrivateGroupLabel(ctx, game.chat)
 	if unreached := b.briefCity(ctx, game, label); len(unreached) > 0 {
 		b.finishCity(ctx, game, fmt.Sprintf("📵 Não consegui mandar o papel no privado de %s, então a partida foi cancelada. Todo mundo que joga precisa receber mensagem minha no privado", core.JoinMentions(unreached)), unreached)

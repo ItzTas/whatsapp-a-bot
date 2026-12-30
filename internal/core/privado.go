@@ -3,13 +3,18 @@ package core
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 )
+
+const PrivateSlack = time.Minute
 
 type PrivateAnswer func(ctx context.Context, evt *events.Message, text string) (done bool, err error)
 
@@ -63,7 +68,8 @@ func (b *Bot) DropPrivate(prompt *PrivatePrompt) {
 
 func (b *Bot) answerPrivate(ctx context.Context, evt *events.Message) bool {
 	chat := evt.Info.Chat
-	if evt.Info.IsFromMe || (chat.Server != types.DefaultUserServer && chat.Server != types.HiddenUserServer) {
+	toSomeoneElse := evt.Info.IsFromMe && !b.IsSelf(chat)
+	if toSomeoneElse || (chat.Server != types.DefaultUserServer && chat.Server != types.HiddenUserServer) {
 		return false
 	}
 	update := evt.Message.GetPollUpdateMessage()
@@ -106,6 +112,8 @@ func (b *Bot) answerPrivatePoll(ctx context.Context, evt *events.Message, prompt
 }
 
 func (b *Bot) runPrivateAnswer(ctx context.Context, evt *events.Message, prompt *PrivatePrompt, text string) {
+	b.answering.RLock()
+	defer b.answering.RUnlock()
 	done, err := prompt.answer(ctx, evt, text)
 	if err != nil {
 		b.Client.Log.Errorf("responder no privado de %s: %v", evt.Info.Sender, err)
@@ -126,6 +134,35 @@ func (b *Bot) pendingPrivate(ids []types.JID) (*PrivatePrompt, bool) {
 		}
 	}
 	return nil, false
+}
+
+func (b *Bot) OpenPrivate(ctx context.Context, kind, key string, group types.JID, people [][]types.JID, length time.Duration) (problem string) {
+	inboxes := make([]types.JID, len(people))
+	for i, ids := range people {
+		inboxes[i] = privateInbox(ids)
+	}
+	err := b.Client.Network.OpenPrivate(ctx, privateSession(kind, key), group, inboxes, length)
+	if errors.Is(err, ErrNotGranted) {
+		return "🔒 Esse grupo ainda não tem permissão pra jogo no privado. O dono libera no painel do zaporteiro"
+	}
+	if err != nil {
+		b.Client.Log.Errorf("abrir o privado do %s em %s: %v", kind, group, err)
+		return "📵 Não consegui abrir o privado de quem joga, então não deu pra começar. Tenta de novo daqui a pouco"
+	}
+	return ""
+}
+
+func (b *Bot) ClosePrivate(ctx context.Context, kind, key string) {
+	b.answering.Lock()
+	defer b.answering.Unlock()
+	if err := b.Client.Network.ClosePrivate(context.WithoutCancel(ctx), privateSession(kind, key)); err != nil {
+		b.Client.Log.Errorf("fechar o privado do %s em %s: %v", kind, key, err)
+	}
+}
+
+func privateSession(kind, key string) string {
+	hash := sha256.Sum256([]byte(key))
+	return kind + "-" + hex.EncodeToString(hash[:8])
 }
 
 func (b *Bot) SendPrivate(ctx context.Context, ids []types.JID, text string, mentions []types.JID) bool {

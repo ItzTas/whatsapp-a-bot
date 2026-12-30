@@ -349,6 +349,7 @@ func (b *bot) releaseEspiao(ctx context.Context, chat types.JID, game *espiaoGam
 	b.syncEspiao(ctx, chat, game)
 	if game.over() {
 		b.espiaoGames.CompareAndDelete(chat.String(), game)
+		b.ClosePrivate(ctx, espiaoGameKind, chat.String())
 	}
 }
 
@@ -415,6 +416,14 @@ func (b *bot) closeEspiaoLobby(ctx context.Context, chat types.JID, game *espiao
 func (b *bot) startEspiao(ctx context.Context, chat types.JID, game *espiaoGame) {
 	b.syncEspiao(ctx, chat, game)
 	b.claimEspiaoGuess(chat, game)
+	problem := b.OpenPrivate(ctx, espiaoGameKind, chat.String(), chat, game.inboxes(), 0)
+	if ctx.Err() != nil {
+		return
+	}
+	if problem != "" {
+		b.finishEspiao(ctx, chat, game, espiaoEnding{header: problem, void: true})
+		return
+	}
 	if unreached := b.briefEspiao(ctx, chat, game); len(unreached) > 0 {
 		b.finishEspiao(ctx, chat, game, espiaoEnding{header: fmt.Sprintf("📵 Não consegui mandar mensagem no privado de %s, então o espião foi cancelado. Todo mundo que joga precisa receber mensagem minha no privado", core.JoinMentions(unreached)), void: true})
 		return
@@ -778,6 +787,16 @@ func (g *espiaoGame) cast() ([]roomPlayer, int, []string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return slices.Clone(g.players), g.spy, slices.Clone(g.places)
+}
+
+func (g *espiaoGame) inboxes() [][]types.JID {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	inboxes := make([][]types.JID, len(g.players))
+	for seat, p := range g.players {
+		inboxes[seat] = p.ids
+	}
+	return inboxes
 }
 
 func (g *espiaoGame) spyTarget() ([]types.JID, types.MessageID, []string, bool) {

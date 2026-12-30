@@ -26,6 +26,9 @@ O jogo Mafia/Lobisomem, no pacote `internal/city`, atrás do modo exclusivo `cid
   Por isso o restore só precisa chamar o passo da fase salva. A partida acaba sozinha com
   `cityTimeout` ou depois de `cityIdleLimit` rodadas paradas (noite sem escolha do assassino e dia
   sem voto).
+- O privado dos jogadores só fica aberto durante a partida: o `closeCityLobby` chama o
+  `b.OpenPrivate` depois do `deal` (se não abrir, a partida acaba com o motivo no grupo) e o
+  `releaseCity` chama o `b.ClosePrivate` se ela acabou. Num reinício a sessão continua aberta.
 - Os papéis ficam no `cityRoles`, com o comando da noite (`command`) e os textos. O `cityCast`
   monta a lista (1 assassino até 6 jogadores, 2 de 7 a 10, 3 acima, mais um médico e um detetive)
   e o `deal` embaralha os papéis, não os jogadores, porque o número da lista é público. As regras

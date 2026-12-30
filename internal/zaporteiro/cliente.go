@@ -83,6 +83,9 @@ func (c *Client) call(ctx context.Context, method, path string, body, answer pro
 	if err != nil {
 		return fmt.Errorf("ler a resposta do zaporteiro: %w", err)
 	}
+	if resp.StatusCode == http.StatusNoContent {
+		return nil
+	}
 	if resp.StatusCode != http.StatusOK {
 		return refusal(resp.StatusCode, received)
 	}

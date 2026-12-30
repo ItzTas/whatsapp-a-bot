@@ -46,14 +46,58 @@ type fakeNetwork struct {
 	sent   []sentMessage
 	groups map[types.JID]*types.GroupInfo
 	ids    atomic.Int64
+
+	privateDenied bool
+	private       map[string][]types.JID
+	privateLog    []string
 }
 
 func (n *fakeNetwork) SendMessage(_ context.Context, to types.JID, message *waE2E.Message, _ ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	if to.Server != types.GroupServer && !n.reaches(to.ToNonAD()) {
+		return whatsmeow.SendResponse{}, core.ErrNotGranted
+	}
 	id := types.MessageID(fmt.Sprintf("BOT%d", n.ids.Add(1)))
 	n.sent = append(n.sent, sentMessage{id: id, chat: to.ToNonAD(), message: message})
 	return whatsmeow.SendResponse{ID: id, Timestamp: time.Now()}, nil
+}
+
+func (n *fakeNetwork) reaches(person types.JID) bool {
+	for _, people := range n.private {
+		if slices.Contains(people, person) {
+			return true
+		}
+	}
+	return false
+}
+
+func (n *fakeNetwork) OpenPrivate(_ context.Context, session string, _ types.JID, people []types.JID, _ time.Duration) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.privateDenied {
+		return core.ErrNotGranted
+	}
+	n.private[session] = people
+	n.privateLog = append(n.privateLog, "abriu")
+	return nil
+}
+
+func (n *fakeNetwork) ClosePrivate(_ context.Context, session string) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if _, open := n.private[session]; !open {
+		return nil
+	}
+	delete(n.private, session)
+	n.privateLog = append(n.privateLog, "fechou")
+	return nil
+}
+
+func (n *fakeNetwork) privateHistory() []string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return slices.Clone(n.privateLog)
 }
 
 func (n *fakeNetwork) GetGroupInfo(_ context.Context, jid types.JID) (*types.GroupInfo, error) {
@@ -198,7 +242,7 @@ func newBench(t *testing.T) *bench {
 	t.Setenv("BOT_DONO", owner.jid.User)
 	b := &bench{
 		t:        t,
-		net:      &fakeNetwork{groups: map[types.JID]*types.GroupInfo{}},
+		net:      &fakeNetwork{groups: map[types.JID]*types.GroupInfo{}, private: map[string][]types.JID{}},
 		owner:    owner,
 		database: coretest.Database(t),
 		stop:     func() {},
@@ -245,11 +289,10 @@ func (b *bench) start() {
 	}
 
 	log := &errorLog{}
-	bot, err := assemble(ctx, whatsmeow.NewClient(device, log), gifs, messages, &llm.Assistant{})
+	bot, err := assemble(ctx, whatsmeow.NewClient(device, log), b.net, gifs, messages, &llm.Assistant{})
 	if err != nil {
 		b.t.Fatalf("montar o bot: %v", err)
 	}
-	bot.Client.Network = b.net
 	bot.RestoreGames(ctx)
 	b.ctx, b.bot, b.db, b.log = ctx, bot, messages.DB, log
 }
@@ -315,7 +358,7 @@ func (b *bench) deliver(chat types.JID, from person, text string, message *waE2E
 	b.t.Helper()
 	evt := &events.Message{
 		Info: types.MessageInfo{
-			MessageSource: types.MessageSource{Chat: chat, Sender: from.jid, IsGroup: chat.Server == types.GroupServer},
+			MessageSource: types.MessageSource{Chat: chat, Sender: from.jid, IsGroup: chat.Server == types.GroupServer, IsFromMe: b.bot.IsSelf(from.jid)},
 			ID:            types.MessageID(fmt.Sprintf("MSG%d", b.ids.Add(1))),
 			PushName:      from.name,
 			Timestamp:     time.Now(),

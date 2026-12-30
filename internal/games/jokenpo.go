@@ -213,9 +213,16 @@ func (b *bot) dropJokenpo(prompts [2]*core.PrivatePrompt) {
 	}
 }
 
+func (b *bot) releaseJokenpo(ctx context.Context, match *jokenpoMatch, prompts [2]*core.PrivatePrompt) {
+	b.dropJokenpo(prompts)
+	if match.finished() {
+		b.ClosePrivate(ctx, jokenpoGameKind, match.key)
+	}
+}
+
 func (b *bot) runJokenpo(ctx context.Context, match *jokenpoMatch, prompts [2]*core.PrivatePrompt) {
 	defer b.Rescue(ctx, match.chat)
-	defer b.dropJokenpo(prompts)
+	defer b.releaseJokenpo(ctx, match, prompts)
 	if !match.wasInvited() && !b.startJokenpo(ctx, match) {
 		return
 	}
@@ -231,6 +238,16 @@ func (b *bot) runJokenpo(ctx context.Context, match *jokenpoMatch, prompts [2]*c
 }
 
 func (b *bot) startJokenpo(ctx context.Context, match *jokenpoMatch) bool {
+	inboxes := [][]types.JID{match.players[0].ids, match.players[1].ids}
+	problem := b.OpenPrivate(ctx, jokenpoGameKind, match.key, match.chat, inboxes, jokenpoWindow+core.PrivateSlack)
+	if ctx.Err() != nil {
+		return false
+	}
+	if problem != "" {
+		b.endJokenpo(ctx, match)
+		b.tellJokenpo(ctx, match, problem)
+		return false
+	}
 	unreached := b.inviteJokenpo(ctx, match)
 	if ctx.Err() != nil {
 		return false
@@ -331,6 +348,12 @@ func (m *jokenpoMatch) wasInvited() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.invited
+}
+
+func (m *jokenpoMatch) finished() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.over
 }
 
 func (m *jokenpoMatch) until() time.Time {

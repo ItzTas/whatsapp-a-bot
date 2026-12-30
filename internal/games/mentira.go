@@ -145,27 +145,46 @@ func (b *bot) playMentira(ctx context.Context, game *mentiraGame, step func(cont
 func (b *bot) writeMentira(ctx context.Context, game *mentiraGame, prompt *core.PrivatePrompt) {
 	defer b.Rescue(ctx, game.chat)
 	defer b.releaseMentira(ctx, game)
-	defer b.DropPrivate(prompt)
-	if !game.wasInvited() && !b.inviteMentira(ctx, game) {
-		return
+	if b.hearMentira(ctx, game, prompt) {
+		b.pollMentira(ctx, game)
 	}
-	var told []string
+}
+
+func (b *bot) hearMentira(ctx context.Context, game *mentiraGame, prompt *core.PrivatePrompt) bool {
+	defer b.dismissMentira(ctx, game, prompt)
+	if !game.wasInvited() && !b.inviteMentira(ctx, game) {
+		return false
+	}
 	select {
 	case <-ctx.Done():
-		return
-	case told = <-game.statements:
+		return false
+	case told := <-game.statements:
+		game.hear(told)
+		b.syncMentira(ctx, game)
+		return true
 	case <-time.After(time.Until(game.until())):
 		b.tellMentira(ctx, game.chat, fmt.Sprintf("⏰ @%s não mandou as frases a tempo, então o 2 verdades e 1 mentira foi cancelado", game.author.User), []types.JID{game.author})
-		return
+		return false
 	}
+}
+
+func (b *bot) dismissMentira(ctx context.Context, game *mentiraGame, prompt *core.PrivatePrompt) {
 	b.DropPrivate(prompt)
-	game.hear(told)
-	b.syncMentira(ctx, game)
-	b.pollMentira(ctx, game)
+	if ctx.Err() == nil {
+		b.ClosePrivate(ctx, mentiraGameKind, game.chat.String())
+	}
 }
 
 func (b *bot) inviteMentira(ctx context.Context, game *mentiraGame) bool {
 	author := game.author
+	problem := b.OpenPrivate(ctx, mentiraGameKind, game.chat.String(), game.chat, [][]types.JID{game.ids}, mentiraWriteWindow+core.PrivateSlack)
+	if ctx.Err() != nil {
+		return false
+	}
+	if problem != "" {
+		b.tellMentira(ctx, game.chat, problem, nil)
+		return false
+	}
 	invite := fmt.Sprintf("🤥 *2 verdades e 1 mentira*%s\n\nMe manda aqui 3 coisas sobre você: *a MENTIRA primeiro* e depois as 2 verdades, uma por linha (ou separadas por |). Eu embaralho e o grupo vota em qual é a mentira 🤫\n\n_Você tem %s_ ⏳",
 		b.PrivateGroupLabel(ctx, game.chat), core.FormatWait(mentiraWriteWindow))
 	if !b.SendPrivate(ctx, game.ids, invite, nil) {
