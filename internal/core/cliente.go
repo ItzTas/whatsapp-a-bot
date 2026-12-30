@@ -2,6 +2,8 @@ package core
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"time"
 
@@ -9,6 +11,16 @@ import (
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
+)
+
+const (
+	SendMaxMB    = 45
+	SendMaxBytes = SendMaxMB << 20
+)
+
+var (
+	ErrNotGranted  = errors.New("essa conversa não tá liberada pro bot no zaporteiro")
+	ErrMediaTooBig = fmt.Errorf("a mídia passa de %d MB", SendMaxMB)
 )
 
 type Network interface {

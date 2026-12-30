@@ -1,6 +1,7 @@
 package zaporteiro
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -93,7 +94,7 @@ func openVote(vote *routerpb.PollVote) (*waE2E.PollEncValue, error) {
 	return &waE2E.PollEncValue{EncPayload: payload}, err
 }
 
-func readVote(evt *events.Message) (*waE2E.PollVoteMessage, error) {
+func (*Client) DecryptPollVote(_ context.Context, evt *events.Message) (*waE2E.PollVoteMessage, error) {
 	sealed := evt.Message.GetPollUpdateMessage().GetVote()
 	if sealed == nil || len(sealed.GetEncIV()) > 0 {
 		return nil, errClosedVote

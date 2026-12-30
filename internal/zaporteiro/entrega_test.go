@@ -318,7 +318,7 @@ func TestAPollVoteComesOpened(t *testing.T) {
 			if id := evt.Message.GetPollUpdateMessage().GetPollCreationMessageKey().GetID(); id != "ENQUETE" {
 				t.Errorf("enquete = %q", id)
 			}
-			vote, err := readVote(evt)
+			vote, err := (&Client{}).DecryptPollVote(t.Context(), evt)
 			if !errors.Is(err, c.err) {
 				t.Fatalf("erro = %v, esperava %v", err, c.err)
 			}

@@ -3,7 +3,7 @@ module github.com/ItzTas/personal-projects/whatsapp-a-bot
 go 1.27.2
 
 require (
-	github.com/ItzTas/zaporteiro/sdk-go v0.0.0-20261229233011-d695f72fb48c
+	github.com/ItzTas/zaporteiro/sdk-go v0.0.0-20261230214941-c6d5942aef07
 	github.com/anthropics/anthropic-sdk-go v1.78.0
 	github.com/jackc/pgx/v5 v5.12.0
 	github.com/joho/godotenv v1.5.1
