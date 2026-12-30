@@ -24,6 +24,7 @@ const (
 	pinForever     time.Duration = 0
 	pinRenewMargin               = time.Hour
 	pinRetry                     = time.Hour
+	pinMaxRefusals               = 5
 	pinSendLimit                 = 4
 )
 
@@ -262,16 +263,26 @@ func (b *bot) refreshPin(ctx context.Context, p pin, now time.Time) error {
 	}
 	next, length := p.scheduled(now)
 	err := b.sendPin(ctx, next, length)
-	if errors.Is(err, whatsmeow.ErrServerReturnedError) {
+	if err == nil {
+		b.pinRefusals.Delete(p.id)
+		return b.pins.reschedule(ctx, next)
+	}
+	if errors.Is(err, whatsmeow.ErrServerReturnedError) && b.countPinRefusal(p.id) == pinMaxRefusals {
 		b.Client.Log.Warnf("o WhatsApp não deixou refixar a mensagem %s em %s, então parei de cuidar dela: %v", p.id, p.chat, err)
+		b.pinRefusals.Delete(p.id)
 		_, err = b.pins.remove(ctx, p.chat, p.id)
 		return err
 	}
-	if err != nil {
-		next.renew = now.Add(pinRetry)
-		return errors.Join(fmt.Errorf("refixar: %w", err), b.pins.reschedule(ctx, next))
-	}
-	return b.pins.reschedule(ctx, next)
+	next.renew = now.Add(pinRetry)
+	return errors.Join(fmt.Errorf("refixar: %w", err), b.pins.reschedule(ctx, next))
+}
+
+func (b *bot) countPinRefusal(id types.MessageID) int {
+	previous, _ := b.pinRefusals.Load(id)
+	refusals, _ := previous.(int)
+	refusals++
+	b.pinRefusals.Store(id, refusals)
+	return refusals
 }
 
 func (s *pinStore) save(ctx context.Context, p pin) error {

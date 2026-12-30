@@ -13,6 +13,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+const pinRetryWait = time.Second
+
 var errUnknownContent = errors.New("o zaporteiro não sabe mandar esse tipo de mensagem")
 
 func (c *Client) SendMessage(ctx context.Context, to types.JID, message *waE2E.Message, _ ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error) {
@@ -21,6 +23,10 @@ func (c *Client) SendMessage(ctx context.Context, to types.JID, message *waE2E.M
 		return whatsmeow.SendResponse{}, err
 	}
 	result, err := c.run(ctx, command)
+	if command.GetPinMessage() != nil && errors.Is(err, whatsmeow.ErrServerReturnedError) {
+		time.Sleep(pinRetryWait)
+		result, err = c.run(ctx, command)
+	}
 	if err != nil {
 		return whatsmeow.SendResponse{}, err
 	}

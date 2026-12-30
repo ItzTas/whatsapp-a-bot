@@ -46,7 +46,7 @@ Coisas que o bot faz sozinho, fora do fluxo de uma mensagem.
   `renovar_em` = próxima ação). O `runPins`, a cada `core.ReminderTick`, pega o que venceu o
   `renovar_em`: se passou do `ate`, desfixa e apaga a linha; senão refixa e reagenda
   (`pin.scheduled`, que renova `pinRenewMargin` antes do WhatsApp soltar e põe o `renovar_em` no
-  `ate` quando o fim cai antes disso). Refixar recusado pelo WhatsApp apaga a linha; erro de rede
-  tenta de novo em `pinRetry`. Sem responder nada, `!fixar <texto>` manda o texto e fixa a mensagem
+  `ate` quando o fim cai antes disso). Se refixar falha, tenta de novo em `pinRetry`, e depois de
+  `pinMaxRefusals` recusas do WhatsApp seguidas (contadas na memória) apaga a linha. Sem responder nada, `!fixar <texto>` manda o texto e fixa a mensagem
   do bot. O `!desfixar` e o interceptador `forgetUnpinned` (alguém desfixou na mão) tiram a linha.
   Se no grupo só admin mexe nas configurações (`IsLocked`), o bot precisa ser admin.

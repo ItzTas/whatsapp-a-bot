@@ -388,6 +388,36 @@ func TestARefusalSaysWhyAndIsNotRepeated(t *testing.T) {
 	}
 }
 
+func TestAPinIsTriedAgainAfterARefusal(t *testing.T) {
+	for name, c := range map[string]struct {
+		refusals int
+		want     error
+	}{
+		"mensagem ainda sendo guardada": {refusals: 1},
+		"recusa de verdade":             {refusals: 2, want: whatsmeow.ErrServerReturnedError},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				router := &fakeRouter{t: t, status: http.StatusBadGateway}
+				client := New(testConfig("http://zaporteiro.invalid"), newMemoryStore(), waLog.Noop)
+				client.http.Transport = transport(func(req *http.Request) (*http.Response, error) {
+					router.refusal = nil
+					if len(router.calls) < c.refusals {
+						router.refusal = &routerpb.CommandError{Code: routerpb.CommandErrorCode_COMMAND_ERROR_CODE_PROVIDER_REFUSED}
+					}
+					recorder := httptest.NewRecorder()
+					router.ServeHTTP(recorder, req)
+					return recorder.Result(), nil
+				})
+				pin := &waE2E.Message{PinInChatMessage: &waE2E.PinInChatMessage{}}
+				if _, err := client.SendMessage(t.Context(), testGroup, pin); !errors.Is(err, c.want) || len(router.calls) != 2 {
+					t.Errorf("deu %v em %d tentativas", err, len(router.calls))
+				}
+			})
+		})
+	}
+}
+
 func TestARouterThatIsDownIsAnError(t *testing.T) {
 	server := httptest.NewServer(http.NotFoundHandler())
 	server.Close()

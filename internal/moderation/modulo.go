@@ -14,6 +14,7 @@ type bot struct {
 	warnings        *warningStore
 	welcomes        *welcomeStore
 	pins            *pinStore
+	pinRefusals     sync.Map
 }
 
 type Module = bot
