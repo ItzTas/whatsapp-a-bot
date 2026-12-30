@@ -153,11 +153,15 @@ func (b *Bot) OpenPrivate(ctx context.Context, kind, key string, group types.JID
 }
 
 func (b *Bot) ClosePrivate(ctx context.Context, kind, key string) {
-	b.answering.Lock()
-	defer b.answering.Unlock()
+	b.awaitPrivateAnswers()
 	if err := b.Client.Network.ClosePrivate(context.WithoutCancel(ctx), privateSession(kind, key)); err != nil {
 		b.Client.Log.Errorf("fechar o privado do %s em %s: %v", kind, key, err)
 	}
+}
+
+func (b *Bot) awaitPrivateAnswers() {
+	b.answering.Lock()
+	defer b.answering.Unlock()
 }
 
 func privateSession(kind, key string) string {
