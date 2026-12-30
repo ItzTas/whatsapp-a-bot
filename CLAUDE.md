@@ -39,8 +39,8 @@ docker build -t whatsapp-a-bot .
   `coretest.Database(t)` (endereço) ou o `coretest.MessageStore(t)` (store aberto). Com
   `TEST_DATABASE_URL` definido, ele usa esse servidor em vez de subir um. Pacote novo com teste de
   banco precisa do próprio `banco_test.go`. A troca funciona porque o `b.Client` é um `core.Client` (`internal/core/cliente.go`), que
-  embute o `*whatsmeow.Client` e manda as chamadas de rede pela interface `Network`; chamada de
-  rede nova que o bot passar a usar entra nessa interface.
+  embute o `*whatsmeow.Client` e manda as chamadas de rede (e a leitura dos votos de enquete) pela
+  interface `Network`; chamada de rede nova que o bot passar a usar entra nessa interface.
 - Pra testar a versão localmente, gere o arquivo que o CI gera:
   `git log --reverse --no-merges --format='%H%x1f%s%x1f%b%x1e' > internal/core/versoes/commits.txt`.
 - O `air` lê o `.env` (configurado em `.air.toml`) e roda o binário a partir de `./tmp/main`.

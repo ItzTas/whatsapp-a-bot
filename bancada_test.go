@@ -14,9 +14,7 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow"
-	"go.mau.fi/whatsmeow/proto/waAdv"
 	"go.mau.fi/whatsmeow/proto/waE2E"
-	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -116,6 +114,12 @@ func uploaded(size int) whatsmeow.UploadResponse {
 
 func (n *fakeNetwork) Download(context.Context, whatsmeow.DownloadableMessage) ([]byte, error) {
 	return nil, errOffline
+}
+
+func (n *fakeNetwork) DecryptPollVote(_ context.Context, vote *events.Message) (*waE2E.PollVoteMessage, error) {
+	var opened waE2E.PollVoteMessage
+	err := proto.Unmarshal(vote.Message.GetPollUpdateMessage().GetVote().GetEncPayload(), &opened)
+	return &opened, err
 }
 
 func (n *fakeNetwork) WaitForConnection(time.Duration) bool {
@@ -226,7 +230,7 @@ func (b *bench) start() {
 		b.t.Fatalf("abrir sessão: %v", err)
 	}
 	closers = append(closers, container.Close)
-	device, err := b.device(ctx, container)
+	device, err := core.OfflineDevice(ctx, container, benchIdentity)
 	if err != nil {
 		b.t.Fatalf("preparar dispositivo: %v", err)
 	}
@@ -250,21 +254,8 @@ func (b *bench) start() {
 	b.ctx, b.bot, b.db, b.log = ctx, bot, messages.DB, log
 }
 
-func (b *bench) device(ctx context.Context, container *sqlstore.Container) (*store.Device, error) {
-	device, err := container.GetFirstDevice(ctx)
-	if err != nil || device.ID != nil {
-		return device, err
-	}
-	jid := types.NewJID("5511990000000", types.DefaultUserServer)
-	device.ID = &jid
-	device.LID = types.NewJID("190000000000000", types.HiddenUserServer)
-	device.Account = &waAdv.ADVSignedDeviceIdentity{
-		Details:             []byte{},
-		AccountSignature:    make([]byte, 64),
-		AccountSignatureKey: make([]byte, 32),
-		DeviceSignature:     make([]byte, 64),
-	}
-	return device, device.Save(ctx)
+func benchIdentity(context.Context) (jid, lid types.JID, err error) {
+	return types.NewJID("5511990000000", types.DefaultUserServer), types.NewJID("190000000000000", types.HiddenUserServer), nil
 }
 
 func (b *bench) group(name string, members ...person) types.JID {
