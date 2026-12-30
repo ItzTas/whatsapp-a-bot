@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -276,6 +277,11 @@ func TestTheAccountAndGroupEventsReachTheBot(t *testing.T) {
 		if !slices.Equal(received.connections, []bool{true, false, true, false}) {
 			t.Errorf("conexões = %v", received.connections)
 		}
+		post(receiver, messageBody(t, "mensagem", aliceInfo("MSG"), &waE2E.Message{Conversation: proto.String("oi")}, textEvent()), testSecret)
+		synctest.Wait()
+		if !slices.Equal(received.connections, []bool{true, false, true, false, true}) {
+			t.Errorf("depois de uma mensagem, conexões = %v", received.connections)
+		}
 		if len(received.changes) != 1 {
 			t.Fatalf("chegaram %d mudanças de grupo, esperava 1", len(received.changes))
 		}
@@ -283,8 +289,31 @@ func TestTheAccountAndGroupEventsReachTheBot(t *testing.T) {
 		if got.JID != testGroup || !slices.Equal(got.Join, []types.JID{alicePhone}) || !slices.Equal(got.Leave, []types.JID{bobPhone}) {
 			t.Errorf("mudança = %+v", got)
 		}
-		if len(received.messages) != 0 {
-			t.Errorf("chegaram %d mensagens, esperava nenhuma", len(received.messages))
+		if len(received.messages) != 1 {
+			t.Errorf("chegaram %d mensagens, esperava 1", len(received.messages))
+		}
+	})
+}
+
+type errorRecorder struct {
+	waLog.Logger
+	errors []string
+}
+
+func (r *errorRecorder) Errorf(msg string, args ...any) {
+	r.errors = append(r.errors, fmt.Sprintf(msg, args...))
+}
+
+func TestAMessageWithoutTheRawEventSaysHowToFixTheFormat(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var received inbox
+		log := &errorRecorder{Logger: waLog.Noop}
+		client := newMemoryStore().client()
+		client.Log = log
+		post(NewReceiver(testSecret, client, received.handlers()), deliveryBody(t, "e1", textEvent(), nil), testSecret)
+		synctest.Wait()
+		if len(received.messages) != 0 || len(log.errors) != 1 || !strings.Contains(log.errors[0], "Canonical and raw GOWA events") {
+			t.Errorf("chegaram %d mensagens, log = %v", len(received.messages), log.errors)
 		}
 	})
 }

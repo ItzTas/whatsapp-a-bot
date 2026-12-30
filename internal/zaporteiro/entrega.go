@@ -86,6 +86,8 @@ func (r *Receiver) handle(ctx context.Context, d *delivery) {
 		r.handlers.GroupInfo(groupInfo(d.GetEvent()))
 	case d.GetEvent().GetAccountEvent() != nil:
 		r.handleAccount(d.GetEvent().GetAccountEvent().GetKind())
+	case d.GetEvent().GetMessage() != nil:
+		r.client.Log.Errorf("a mensagem chegou sem o evento do GOWA, então foi ignorada: no painel do zaporteiro, muda o formato do bot pra Canonical and raw GOWA events")
 	}
 }
 
@@ -95,6 +97,7 @@ func (r *Receiver) handleMessage(ctx context.Context, evt *events.Message) {
 	if !r.messages.add(key, struct{}{}) {
 		return
 	}
+	r.handlers.Connection(true)
 	r.remember(ctx, info)
 	r.handlers.Message(evt)
 }
