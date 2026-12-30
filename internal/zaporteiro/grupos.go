@@ -50,7 +50,7 @@ func (c *Client) UpdateGroupParticipants(ctx context.Context, jid types.JID, cha
 	ids := make([]string, len(changes))
 	accepted := make([]types.GroupParticipant, len(changes))
 	for i, person := range changes {
-		ids[i] = person.ToNonAD().String()
+		ids[i] = c.phoneOf(ctx, person.ToNonAD()).String()
 		accepted[i] = types.GroupParticipant{JID: person}
 	}
 	result, err := c.run(ctx, &routerpb.Command{Kind: &routerpb.Command_UpdateParticipants{

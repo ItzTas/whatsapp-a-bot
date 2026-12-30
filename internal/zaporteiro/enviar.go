@@ -16,7 +16,7 @@ import (
 var errUnknownContent = errors.New("o zaporteiro não sabe mandar esse tipo de mensagem")
 
 func (c *Client) SendMessage(ctx context.Context, to types.JID, message *waE2E.Message, _ ...whatsmeow.SendRequestExtra) (whatsmeow.SendResponse, error) {
-	command, err := c.sendCommand(chatOf(to), message)
+	command, err := c.sendCommand(ctx, chatOf(to), message)
 	if err != nil {
 		return whatsmeow.SendResponse{}, err
 	}
@@ -42,17 +42,17 @@ func chatOf(jid types.JID) *routerpb.Chat {
 	return &routerpb.Chat{Id: jid.ToNonAD().String()}
 }
 
-func (c *Client) sendCommand(chat *routerpb.Chat, message *waE2E.Message) (*routerpb.Command, error) {
+func (c *Client) sendCommand(ctx context.Context, chat *routerpb.Chat, message *waE2E.Message) (*routerpb.Command, error) {
 	if media, found := outgoingMedia(message); found {
-		command, err := c.sendMedia(chat, media)
+		command, err := c.sendMedia(ctx, chat, media)
 		return &routerpb.Command{Kind: &routerpb.Command_SendMedia{SendMedia: command}}, err
 	}
 	revoked := message.GetProtocolMessage()
 	switch {
 	case message.Conversation != nil:
-		return sendText(chat, message.GetConversation(), nil), nil
+		return c.sendText(ctx, chat, message.GetConversation(), nil), nil
 	case message.ExtendedTextMessage != nil:
-		return sendText(chat, message.GetExtendedTextMessage().GetText(), message.GetExtendedTextMessage().GetContextInfo()), nil
+		return c.sendText(ctx, chat, message.GetExtendedTextMessage().GetText(), message.GetExtendedTextMessage().GetContextInfo()), nil
 	case message.PollCreationMessage != nil:
 		return sendPoll(chat, message.GetPollCreationMessage()), nil
 	case message.ReactionMessage != nil:
@@ -60,21 +60,22 @@ func (c *Client) sendCommand(chat *routerpb.Chat, message *waE2E.Message) (*rout
 	case message.PinInChatMessage != nil:
 		return pinMessage(chat, message), nil
 	case message.EditedMessage != nil:
-		return editMessage(chat, message.GetEditedMessage().GetMessage().GetProtocolMessage()), nil
+		return c.editMessage(ctx, chat, message.GetEditedMessage().GetMessage().GetProtocolMessage()), nil
 	case revoked != nil && revoked.GetType() == waE2E.ProtocolMessage_REVOKE:
 		return deleteMessage(chat, revoked.GetKey()), nil
 	}
 	return nil, errUnknownContent
 }
 
-func sendText(chat *routerpb.Chat, text string, info *waE2E.ContextInfo) *routerpb.Command {
+func (c *Client) sendText(ctx context.Context, chat *routerpb.Chat, text string, info *waE2E.ContextInfo) *routerpb.Command {
 	quoted, author := quote(info)
+	tagged, mentions := c.tagByPhone(ctx, text, info)
 	return &routerpb.Command{Kind: &routerpb.Command_SendText{SendText: &routerpb.SendText{
 		Chat:            chat,
-		Text:            text,
+		Text:            tagged,
 		QuotedMessageId: quoted,
 		QuotedSenderId:  author,
-		Mentions:        mentions(info),
+		Mentions:        mentions,
 	}}}
 }
 
@@ -82,19 +83,7 @@ func quote(info *waE2E.ContextInfo) (message, author string) {
 	if info.GetStanzaID() == "" || info.GetParticipant() == "" {
 		return "", ""
 	}
-	return info.GetStanzaID(), plainID(info.GetParticipant())
-}
-
-func mentions(info *waE2E.ContextInfo) []string {
-	ids := make([]string, len(info.GetMentionedJID()))
-	for i, id := range info.GetMentionedJID() {
-		ids[i] = plainID(id)
-	}
-	return ids
-}
-
-func plainID(id string) string {
-	return parseJID(id).ToNonAD().String()
+	return info.GetStanzaID(), parseJID(info.GetParticipant()).ToNonAD().String()
 }
 
 func sendPoll(chat *routerpb.Chat, poll *waE2E.PollCreationMessage) *routerpb.Command {
@@ -132,16 +121,17 @@ func pinMessage(chat *routerpb.Chat, message *waE2E.Message) *routerpb.Command {
 	}}}
 }
 
-func editMessage(chat *routerpb.Chat, edit *waE2E.ProtocolMessage) *routerpb.Command {
+func (c *Client) editMessage(ctx context.Context, chat *routerpb.Chat, edit *waE2E.ProtocolMessage) *routerpb.Command {
 	text, info := edit.GetEditedMessage().GetConversation(), (*waE2E.ContextInfo)(nil)
 	if extended := edit.GetEditedMessage().GetExtendedTextMessage(); extended != nil {
 		text, info = extended.GetText(), extended.GetContextInfo()
 	}
+	tagged, mentions := c.tagByPhone(ctx, text, info)
 	return &routerpb.Command{Kind: &routerpb.Command_EditMessage{EditMessage: &routerpb.EditMessage{
 		Chat:            chat,
 		TargetMessageId: edit.GetKey().GetID(),
-		Text:            text,
-		Mentions:        mentions(info),
+		Text:            tagged,
+		Mentions:        mentions,
 	}}}
 }
 

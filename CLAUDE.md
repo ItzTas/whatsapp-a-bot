@@ -85,7 +85,8 @@ docker build -t whatsapp-a-bot .
   mensagem do `waE2E` vira um comando, e tipo de mensagem que ele não conhece é erro) e o `Receiver`
   transforma as entregas em `events.Message` e `events.GroupInfo`. É o único lugar que conhece o
   formato do gateway, e só importa o `core`. O whatsmeow continua montado, sem conectar: dele saem
-  os `Build*`, os nomes e os pares de número e LID.
+  os `Build*`, os nomes e os pares de número e LID. O GOWA troca o LID da menção pelo número e não
+  mexe no texto, então o `tagByPhone` manda os dois pelo número.
 - `internal/llm` é o cliente da IA (`Assistant`, os modelos, a cota e o `Tool` das ferramentas) e
   não sabe nada do bot.
 - O resto é um pacote por modo: `economy`, `romance` (com a família), `games`, `stats`, `jokes`

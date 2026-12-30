@@ -65,6 +65,12 @@ func (s *memoryStore) PutLIDMapping(_ context.Context, lid, phone types.JID) err
 	return nil
 }
 
+func (s *memoryStore) GetPNForLID(_ context.Context, lid types.JID) (types.JID, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.pairs[lid], nil
+}
+
 func (s *memoryStore) PutManyLIDMappings(ctx context.Context, pairs []store.LIDMapping) error {
 	for _, pair := range pairs {
 		if pair.LID.IsEmpty() || pair.PN.IsEmpty() {

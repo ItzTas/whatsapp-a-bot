@@ -103,6 +103,7 @@ func TestChangingPeopleSaysWhoWasRefused(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			router, client := newRouter(t)
+			router.store.pairs[aliceLID] = alicePhone
 			router.answers["update_participants"] = &routerpb.CommandResult{Outcome: &routerpb.CommandResult_UpdateParticipants{
 				UpdateParticipants: &routerpb.UpdateParticipants_Result{Participants: c.answered},
 			}}
@@ -114,7 +115,7 @@ func TestChangingPeopleSaysWhoWasRefused(t *testing.T) {
 				t.Errorf("mudou %+v, esperava %+v", changed, c.want)
 			}
 			want := &routerpb.UpdateParticipants{
-				Chat: &routerpb.Chat{Id: testGroup.String()}, Action: c.action, ParticipantIds: []string{aliceLID.String(), bobPhone.String()},
+				Chat: &routerpb.Chat{Id: testGroup.String()}, Action: c.action, ParticipantIds: []string{alicePhone.String(), bobPhone.String()},
 			}
 			if got := router.only().GetUpdateParticipants(); !proto.Equal(got, want) {
 				t.Errorf("comando = %v\nesperava = %v", got, want)

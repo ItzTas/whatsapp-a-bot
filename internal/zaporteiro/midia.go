@@ -85,23 +85,24 @@ func outgoingMedia(msg *waE2E.Message) (outgoing, bool) {
 	return outgoing{kind: routerpb.MediaKind_MEDIA_KIND_AUDIO, content: audio}, true
 }
 
-func (c *Client) sendMedia(chat *routerpb.Chat, media outgoing) (*routerpb.SendMedia, error) {
+func (c *Client) sendMedia(ctx context.Context, chat *routerpb.Chat, media outgoing) (*routerpb.SendMedia, error) {
 	data, found := c.uploads.take(media.content.GetDirectPath())
 	if !found {
 		return nil, errMediaGone
 	}
 	reply := media.content.GetContextInfo()
 	quoted, author := quote(reply)
+	caption, mentions := c.tagByPhone(ctx, media.caption, reply)
 	return &routerpb.SendMedia{
 		Chat:            chat,
 		Kind:            media.kind,
 		MimeType:        media.content.GetMimetype(),
-		Caption:         media.caption,
+		Caption:         caption,
 		FileName:        media.name,
 		Data:            data,
 		QuotedMessageId: quoted,
 		QuotedSenderId:  author,
-		Mentions:        mentions(reply),
+		Mentions:        mentions,
 		Gif:             media.gif,
 	}, nil
 }
