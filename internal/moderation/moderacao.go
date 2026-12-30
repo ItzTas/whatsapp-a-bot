@@ -181,7 +181,7 @@ var banAction = participantAction{
 	change:  whatsmeow.ParticipantChangeRemove,
 	skip:    func(types.GroupParticipant) string { return "" },
 	done:    "🔨 @%s foi banido(a) do grupo",
-	refused: "❌ Não consegui banir @%s, o WhatsApp não deixou (erro %d)",
+	refused: "❌ Não consegui banir @%s, o WhatsApp não deixou",
 }
 
 func (b *bot) promover(ctx context.Context, evt *events.Message) error {
@@ -196,7 +196,7 @@ func (b *bot) promover(ctx context.Context, evt *events.Message) error {
 			return ""
 		},
 		done:    "⭐ @%s agora é admin do grupo",
-		refused: "❌ Não consegui promover @%s, o WhatsApp não deixou (erro %d)",
+		refused: "❌ Não consegui promover @%s, o WhatsApp não deixou",
 	})
 }
 
@@ -212,7 +212,7 @@ func (b *bot) rebaixar(ctx context.Context, evt *events.Message) error {
 			return ""
 		},
 		done:    "⬇️ @%s não é mais admin do grupo",
-		refused: "❌ Não consegui tirar o admin de @%s, o WhatsApp não deixou (erro %d)",
+		refused: "❌ Não consegui tirar o admin de @%s, o WhatsApp não deixou",
 	})
 }
 
@@ -269,7 +269,7 @@ func removedMembers(results []types.GroupParticipant) []types.JID {
 
 func (a participantAction) resultLine(r types.GroupParticipant) string {
 	if r.Error != 0 {
-		return fmt.Sprintf(a.refused, r.JID.User, r.Error)
+		return fmt.Sprintf(a.refused, r.JID.User)
 	}
 	return fmt.Sprintf(a.done, r.JID.User)
 }
