@@ -12,6 +12,8 @@ import (
 
 	"github.com/ItzTas/zaporteiro/sdk-go/routerpb"
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/store"
+	waLog "go.mau.fi/whatsmeow/util/log"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
@@ -27,21 +29,32 @@ type Config struct {
 	URL     string
 	Account string
 	Token   string
+	Number  string
 }
 
 type Client struct {
-	account string
-	token   string
-	http    *http.Client
-	uploads recent[[]byte]
+	account    string
+	token      string
+	number     string
+	lids       store.LIDStore
+	log        waLog.Logger
+	http       *http.Client
+	uploads    recent[[]byte]
+	connection *connection
 }
 
-func New(config Config) *Client {
+var _ core.Network = (*Client)(nil)
+
+func New(config Config, lids store.LIDStore, log waLog.Logger) *Client {
 	return &Client{
-		account: config.URL + "/v1/accounts/" + url.PathEscape(config.Account),
-		token:   config.Token,
-		http:    &http.Client{Timeout: callTimeout},
-		uploads: recent[[]byte]{lifetime: uploadLifetime},
+		account:    config.URL + "/v1/accounts/" + url.PathEscape(config.Account),
+		token:      config.Token,
+		number:     config.Number,
+		lids:       lids,
+		log:        log,
+		http:       &http.Client{Timeout: callTimeout},
+		uploads:    recent[[]byte]{lifetime: uploadLifetime},
+		connection: newConnection(),
 	}
 }
 

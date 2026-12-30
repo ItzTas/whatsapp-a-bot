@@ -17,6 +17,7 @@ import (
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
+	waLog "go.mau.fi/whatsmeow/util/log"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -31,14 +32,19 @@ type fakeRouter struct {
 	answers map[string]proto.Message
 	refusal *routerpb.CommandError
 	status  int
+	store   *memoryStore
+}
+
+func testConfig(url string) Config {
+	return Config{URL: url, Account: "conta", Token: "token-de-teste", Number: alicePhone.User}
 }
 
 func newRouter(t *testing.T) (*fakeRouter, *Client) {
 	t.Helper()
-	router := &fakeRouter{t: t, answers: map[string]proto.Message{}}
+	router := &fakeRouter{t: t, answers: map[string]proto.Message{}, store: newMemoryStore()}
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
-	return router, New(Config{URL: server.URL, Account: "conta", Token: "token-de-teste"})
+	return router, New(testConfig(server.URL), router.store, waLog.Noop)
 }
 
 func (r *fakeRouter) ServeHTTP(w http.ResponseWriter, req *http.Request) {
@@ -385,7 +391,7 @@ func TestARefusalSaysWhyAndIsNotRepeated(t *testing.T) {
 func TestARouterThatIsDownIsAnError(t *testing.T) {
 	server := httptest.NewServer(http.NotFoundHandler())
 	server.Close()
-	client := New(Config{URL: server.URL, Account: "conta", Token: "token-de-teste"})
+	client := New(testConfig(server.URL), newMemoryStore(), waLog.Noop)
 	if _, err := client.SendMessage(context.Background(), testGroup, &waE2E.Message{Conversation: proto.String("oi")}); err == nil {
 		t.Error("esperava um erro")
 	}

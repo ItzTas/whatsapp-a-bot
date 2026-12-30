@@ -65,6 +65,18 @@ func (s *memoryStore) PutLIDMapping(_ context.Context, lid, phone types.JID) err
 	return nil
 }
 
+func (s *memoryStore) PutManyLIDMappings(ctx context.Context, pairs []store.LIDMapping) error {
+	for _, pair := range pairs {
+		if pair.LID.IsEmpty() || pair.PN.IsEmpty() {
+			continue
+		}
+		if err := s.PutLIDMapping(ctx, pair.LID, pair.PN); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *memoryStore) client() *whatsmeow.Client {
 	return whatsmeow.NewClient(&store.Device{Contacts: s, LIDs: s}, waLog.Noop)
 }
