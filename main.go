@@ -8,14 +8,10 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/joho/godotenv"
-	"github.com/mdp/qrterminal/v3"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/store/sqlstore"
-	"go.mau.fi/whatsmeow/types"
-	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
 
 	"github.com/ItzTas/personal-projects/whatsapp-a-bot/internal/ai"
@@ -46,11 +42,15 @@ func main() {
 	}
 }
 
-func run(ctx context.Context) (err error) {
+func run(ctx context.Context) error {
 	if err := godotenv.Load(); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("ler .env: %w", err)
 	}
 
+	return serve(ctx)
+}
+
+func serve(ctx context.Context) (err error) {
 	gifs, err := core.LoadGIFs()
 	if err != nil {
 		return fmt.Errorf("carregar gifs: %w", err)
@@ -66,9 +66,9 @@ func run(ctx context.Context) (err error) {
 		return fmt.Errorf("abrir sessão: %w", err)
 	}
 	defer func() { err = errors.Join(err, container.Close()) }()
-	device, err := container.GetFirstDevice(ctx)
+	link, err := openConnection(ctx, container)
 	if err != nil {
-		return fmt.Errorf("ler dispositivo: %w", err)
+		return err
 	}
 
 	messages, err := core.OpenMessageStore(ctx, databaseURL)
@@ -85,29 +85,16 @@ func run(ctx context.Context) (err error) {
 	sessionCtx, endSession := context.WithCancelCause(ctx)
 	defer endSession(nil)
 
-	client := whatsmeow.NewClient(device, waLog.Stdout("Client", "INFO", true))
-	b, err := assemble(ctx, client, ownConnection{client}, gifs, messages, assistant)
+	b, err := assemble(ctx, link.client, link.network, gifs, messages, assistant)
 	if err != nil {
 		return err
 	}
-	client.AddEventHandler(func(evt any) {
-		switch evt := evt.(type) {
-		case *events.Message:
-			go b.HandleMessage(sessionCtx, evt)
-		case *events.GroupInfo:
-			go b.HandleGroupInfo(sessionCtx, evt)
-		case *events.HistorySync:
-			go b.RecordHistory(sessionCtx, evt)
-		case *events.LoggedOut:
-			endSession(fmt.Errorf("sessão encerrada pelo WhatsApp (%s), reinicie para escanear um novo qr code", evt.Reason))
-		}
-	})
-
 	b.PrepareUpdate(sessionCtx)
-	if err := connect(sessionCtx, client); err != nil {
+	stop, err := link.start(sessionCtx, b, endSession)
+	if err != nil {
 		return err
 	}
-	defer client.Disconnect()
+	defer stop()
 	go b.RestoreGames(sessionCtx)
 	b.StartJobs(sessionCtx)
 
@@ -116,24 +103,6 @@ func run(ctx context.Context) (err error) {
 		return nil
 	}
 	return context.Cause(sessionCtx)
-}
-
-const directMaxSendMB = 1900
-
-type ownConnection struct {
-	*whatsmeow.Client
-}
-
-func (ownConnection) MaxSendMB() int64 {
-	return directMaxSendMB
-}
-
-func (ownConnection) OpenPrivate(context.Context, string, types.JID, []types.JID, time.Duration) error {
-	return nil
-}
-
-func (ownConnection) ClosePrivate(context.Context, string) error {
-	return nil
 }
 
 func assemble(ctx context.Context, client *whatsmeow.Client, network core.Network, gifs map[string][]core.GIF, messages *core.MessageStore, assistant *llm.Assistant) (*core.Bot, error) {
@@ -161,28 +130,4 @@ func assemble(ctx context.Context, client *whatsmeow.Client, network core.Networ
 		m.Register()
 	}
 	return b, nil
-}
-
-func connect(ctx context.Context, client *whatsmeow.Client) error {
-	if client.Store.ID != nil {
-		return client.Connect()
-	}
-
-	qrChan, err := client.GetQRChannel(ctx)
-	if err != nil {
-		return fmt.Errorf("gerar qr code: %w", err)
-	}
-	if err := client.Connect(); err != nil {
-		return err
-	}
-	for item := range qrChan {
-		if item.Event == whatsmeow.QRChannelEventCode {
-			qrterminal.GenerateHalfBlock(item.Code, qrterminal.L, os.Stdout)
-			continue
-		}
-		if item != whatsmeow.QRChannelSuccess {
-			return fmt.Errorf("login falhou: %s", item.Event)
-		}
-	}
-	return nil
 }

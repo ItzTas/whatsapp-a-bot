@@ -17,7 +17,10 @@ const (
 	maxLookups    = 4
 )
 
-var errUnknownLID = errors.New("o gateway ainda não sabe o LID da conta")
+var (
+	errUnknownLID = errors.New("o gateway ainda não sabe o LID da conta")
+	errNoNumber   = errors.New("banco novo: falta o BOT_NUMERO com o número da conta do bot")
+)
 
 func (c *Client) GetUserInfo(ctx context.Context, jids []types.JID) (map[types.JID]types.UserInfo, error) {
 	var mu sync.Mutex
@@ -58,6 +61,9 @@ func (c *Client) GetProfilePictureInfo(ctx context.Context, jid types.JID, _ *wh
 }
 
 func (c *Client) Identity(ctx context.Context) (jid, lid types.JID, err error) {
+	if c.number == "" {
+		return types.EmptyJID, types.EmptyJID, errNoNumber
+	}
 	jid = types.NewJID(c.number, types.DefaultUserServer)
 	for {
 		info, err := c.userInfo(ctx, jid)

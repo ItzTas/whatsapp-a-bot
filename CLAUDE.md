@@ -31,7 +31,8 @@ docker build -t whatsapp-a-bot .
   bot inteiro pelo mesmo `assemble` do `main.go`, com um banco Postgres temporário e um WhatsApp falso
   (`bancada_test.go`): o `say` manda uma mensagem pelo `HandleMessage` e devolve o que o bot
   respondeu, e o `restart` sobe outro bot em cima do mesmo banco. Erro no log do bot reprova o
-  teste.
+  teste. O `conexao_test.go` sobe o `serve` com um zaporteiro falso, da entrega assinada até a
+  resposta.
 - Os testes que usam banco passam pelo `internal/core/coretest`: o `TestMain` do pacote
   (`banco_test.go`) chama o `coretest.Run`, que sobe um Postgres descartável com o `initdb` e o
   `postgres` da máquina (num diretório em `/tmp`, morto junto com o processo do teste) e migra um
@@ -56,6 +57,14 @@ docker build -t whatsapp-a-bot .
   sessão do `whatsmeow` usam o mesmo banco. Sem ele o bot não sobe.
 - `BOT_DONO`: números dos donos, separados por vírgula. Sem ele ninguém consegue usar os
   comandos de dono (`!modo`, `!blacklist`, `!whitelist`, `!economia`).
+- `ZAPORTEIRO_URL`: endereço do zaporteiro. Com ele, o bot recebe e manda tudo pelo zaporteiro, sem
+  conexão própria. Sem ele, o bot conecta sozinho no WhatsApp e mostra o QR code (`conexao.go`).
+  Com ele, precisa também de `ZAPORTEIRO_CONTA`, `ZAPORTEIRO_TOKEN` (o token do bot) e
+  `ZAPORTEIRO_ASSINATURA` (o segredo que assina as entregas).
+- `ESCUTA_ENDERECO`: onde o bot recebe as entregas do zaporteiro, em `POST /eventos` (padrão
+  `:9000`).
+- `BOT_NUMERO`: número da conta do bot, só dígitos. Só precisa com o zaporteiro num banco novo,
+  porque sem conexão o bot não tem de onde tirar.
 - `LLM_PROVIDER_{API,URL,KEY,MODEL}`: modelo principal da IA (padrão `anthropic`), com cota por
   hora por pessoa.
 - `LLM_LOCAL_{API,URL,KEY,MODEL}`: modelo de reserva compatível com OpenAI (padrão
@@ -72,6 +81,11 @@ docker build -t whatsapp-a-bot .
   Também guarda os utilitários que mais de um módulo usa, um arquivo por assunto: `texto.go`,
   `marcacoes.go`, `grupo.go`, `tempo.go`, `citacoes.go`, `web.go`, `midia.go`, `respostas.go`,
   `contas.go`, `sorteio.go`, `restricoes.go`, `risada.go` e `fixadas.go`.
+- `internal/zaporteiro` é a ligação com o zaporteiro: o `Client` implementa a `core.Network` (cada
+  mensagem do `waE2E` vira um comando, e tipo de mensagem que ele não conhece é erro) e o `Receiver`
+  transforma as entregas em `events.Message` e `events.GroupInfo`. É o único lugar que conhece o
+  formato do gateway, e só importa o `core`. O whatsmeow continua montado, sem conectar: dele saem
+  os `Build*`, os nomes e os pares de número e LID.
 - `internal/llm` é o cliente da IA (`Assistant`, os modelos, a cota e o `Tool` das ferramentas) e
   não sabe nada do bot.
 - O resto é um pacote por modo: `economy`, `romance` (com a família), `games`, `stats`, `jokes`
@@ -101,9 +115,10 @@ docker build -t whatsapp-a-bot .
 
 ### Fluxo de uma mensagem
 
-`main.go` abre os bancos, cria o `core.Bot` (`core.New`), monta os módulos na ordem das
-dependências e chama o `Register` de cada um nesta ordem: `romance`, `games`, `city`, `meters`,
-`stats`, `jokes`, `economy`, `ai`, `moderation` e `utilities`. Os ganchos
+`main.go` abre os bancos, escolhe a conexão (`openConnection`, em `conexao.go`: zaporteiro ou
+direta), cria o `core.Bot` (`core.New`), monta os módulos na ordem das dependências e chama o
+`Register` de cada um nesta ordem: `romance`, `games`, `city`, `meters`, `stats`, `jokes`,
+`economy`, `ai`, `moderation` e `utilities`. Os ganchos
 (`internal/core/ganchos.go`) rodam na ordem em que foram registrados. Cada `events.Message` vira
 uma goroutine em `Bot.HandleMessage` (`internal/core/bot.go`), que segue esta ordem:
 
