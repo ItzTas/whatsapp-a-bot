@@ -101,6 +101,10 @@ func (ownConnection) MaxSendMB() int64 {
 	return directMaxSendMB
 }
 
+func (ownConnection) EditsKeepTags() bool {
+	return true
+}
+
 func (ownConnection) OpenPrivate(context.Context, string, types.JID, []types.JID, time.Duration) error {
 	return nil
 }

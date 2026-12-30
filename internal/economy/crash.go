@@ -245,7 +245,7 @@ func (b *bot) editCrash(ctx context.Context, chat types.JID, flight types.Messag
 	if flight == "" {
 		return
 	}
-	if _, err := b.Client.SendMessage(ctx, chat, b.Client.BuildEdit(chat, flight, core.MentionMessage(text, mentions))); err != nil {
+	if err := b.EditMentions(ctx, chat, flight, text, mentions); err != nil {
 		b.Client.Log.Warnf("editar o foguete do !crash: %v", err)
 	}
 }

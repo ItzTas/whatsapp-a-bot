@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"regexp"
 	"slices"
@@ -56,6 +57,22 @@ func (b *Bot) SendMentions(ctx context.Context, chat types.JID, text string, men
 func (b *Bot) SendRawMentions(ctx context.Context, chat types.JID, text string, mentions []types.JID) (types.MessageID, error) {
 	resp, err := b.Client.SendMessage(ctx, chat, MentionMessage(text, mentions))
 	return resp.ID, err
+}
+
+func (b *Bot) EditMentions(ctx context.Context, chat types.JID, id types.MessageID, text string, mentions []types.JID) error {
+	if !b.Client.Network.EditsKeepTags() {
+		text, mentions = b.nameTags(ctx, text, mentions), nil
+	}
+	_, err := b.Client.SendMessage(ctx, chat, b.Client.BuildEdit(chat, id, MentionMessage(text, mentions)))
+	return err
+}
+
+func (b *Bot) nameTags(ctx context.Context, text string, mentions []types.JID) string {
+	names := map[string]string{}
+	for _, person := range mentions {
+		names["@"+person.User] = b.DisplayName(ctx, person, nil)
+	}
+	return MentionTagPattern.ReplaceAllStringFunc(text, func(tag string) string { return cmp.Or(names[tag], tag) })
 }
 
 func MentionMessage(text string, mentions []types.JID) *waE2E.Message {

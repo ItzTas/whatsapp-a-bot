@@ -27,6 +27,7 @@ type Network interface {
 	Download(ctx context.Context, msg whatsmeow.DownloadableMessage) ([]byte, error)
 	DecryptPollVote(ctx context.Context, vote *events.Message) (*waE2E.PollVoteMessage, error)
 	MaxSendMB() int64
+	EditsKeepTags() bool
 	OpenPrivate(ctx context.Context, session string, group types.JID, people []types.JID, length time.Duration) error
 	ClosePrivate(ctx context.Context, session string) error
 	WaitForConnection(timeout time.Duration) bool

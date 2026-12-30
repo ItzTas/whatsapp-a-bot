@@ -270,7 +270,7 @@ func (b *bot) editRace(ctx context.Context, chat types.JID, race types.MessageID
 	if race == "" {
 		return
 	}
-	if _, err := b.Client.SendMessage(ctx, chat, b.Client.BuildEdit(chat, race, core.MentionMessage(text, mentions))); err != nil {
+	if err := b.EditMentions(ctx, chat, race, text, mentions); err != nil {
 		b.Client.Log.Warnf("editar a pista da !corrida: %v", err)
 	}
 }

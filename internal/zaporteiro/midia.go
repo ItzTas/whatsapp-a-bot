@@ -26,6 +26,10 @@ func (*Client) MaxSendMB() int64 {
 	return maxSendMB
 }
 
+func (*Client) EditsKeepTags() bool {
+	return false
+}
+
 func (c *Client) Upload(_ context.Context, plaintext []byte, _ whatsmeow.MediaType) (whatsmeow.UploadResponse, error) {
 	if len(plaintext) > maxSendBytes {
 		return whatsmeow.UploadResponse{}, errMediaTooBig
